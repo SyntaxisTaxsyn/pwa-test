@@ -32,8 +32,10 @@ The workflow uploads the repository root as the Pages artifact. Keep credentials
 ## Game rules in the current build
 
 - The first board is the fixed 8×8 track puzzle shown in the design reference. The two green endpoint pieces are fixed and count toward their row and column clues.
+- Clues are generated from the intended completed route. The built-in path solver counts solutions up to two and refuses to load a puzzle unless exactly one valid route satisfies the clues and endpoint rules.
+- Temporary **Show solution** and **Clear board** controls are available while the puzzle is being built and tested.
 - Place unlimited straight and corner pieces to make one continuous route from start to end. Every piece must connect to the route; branches, disconnected segments, and loops do not pass **Check**.
 - Clue numbers are black while under target, green when matched, and red when over. No-entry marks reserve empty cells and do not count as track.
 - Hints choose a misplaced piece first, then a missing solution piece. The same board arrangement produces the same hint. The first hint adds 10 seconds, with the penalty increasing by 10 seconds each use; hints cool down for 10 seconds.
 - The timer starts on the first puzzle interaction or when started with the timer control. It stops when **Check** accepts the route. Board progress and timer state are saved on the device.
-- Random puzzle generation and puzzle-of-the-day are planned for a later stage.
+- Random route generation and puzzle-of-the-day are planned for a later stage; generated route candidates can use the same clue builder and uniqueness validator.

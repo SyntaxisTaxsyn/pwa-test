@@ -80,6 +80,15 @@ button { font: inherit; -webkit-tap-highlight-color: transparent; }
 .hint-button small { font-size: .62em; font-weight: 700; white-space: nowrap; }
 .hint-button:disabled { opacity: .7; cursor: wait; }
 
+.temporary-controls {
+  width: min(100%, 520px);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .5rem;
+}
+
+.temporary-controls .secondary-button { min-height: 2.5rem; }
+
 .timer-button {
   display: flex;
   align-items: center;
