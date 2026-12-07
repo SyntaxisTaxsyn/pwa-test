@@ -641,16 +641,6 @@ function directionBetween(from, to) {
 
 function findWrongCells() {
   const wrong = new Set();
-  cells.forEach((cell, index) => {
-    if (!cell || cell.fixed) return;
-    const expected = SOLUTION_BY_CELL.get(index);
-    if (cell.kind === "block") {
-      if (expected) wrong.add(index);
-      return;
-    }
-    if (!expected || cell.shape !== expected.shape) wrong.add(index);
-  });
-
   for (let index = 0; index < cells.length; index += 1) {
     const cell = cells[index];
     if (cell?.kind !== "track") continue;
@@ -667,12 +657,8 @@ function findWrongCells() {
       const hasEdge = PIECES[cell.shape].edges.includes(direction);
       const hasReciprocal = PIECES[nextCell.shape].edges.includes(delta.opposite);
       if (hasEdge !== hasReciprocal) {
-        const currentExpected = SOLUTION_BY_CELL.get(index);
-        const nextExpected = SOLUTION_BY_CELL.get(nextIndex);
-        const currentIsWrong = !currentExpected || currentExpected.shape !== cell.shape;
-        const nextIsWrong = !nextExpected || nextExpected.shape !== nextCell.shape;
-        if (currentIsWrong) wrong.add(index);
-        if (nextIsWrong) wrong.add(nextIndex);
+        if (!cell.fixed) wrong.add(index);
+        if (!nextCell.fixed) wrong.add(nextIndex);
       }
     }
   }
