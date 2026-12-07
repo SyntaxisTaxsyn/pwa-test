@@ -418,7 +418,11 @@ function checkPuzzle() {
   if (isSolved) return;
   startOnInteraction();
   if (!isValidSolution()) {
-    showMessage("That solution is wrong.", "error");
+    const clueState = getClueState();
+    const message = clueState.underfilled && !clueState.overfilled
+      ? "The puzzle is incomplete. Fill the remaining track cells before checking."
+      : "That solution is wrong.";
+    showMessage(message, "error");
     renderGrid();
     saveGame();
     return;
@@ -437,6 +441,22 @@ function checkPuzzle() {
   renderAll();
   saveGame();
   winDialog.showModal();
+}
+
+function getClueState(board = cells) {
+  const rowCounts = Array(8).fill(0);
+  const columnCounts = Array(8).fill(0);
+  board.forEach((cell, index) => {
+    if (cell?.kind !== "track") return;
+    rowCounts[Math.floor(index / 8)] += 1;
+    columnCounts[index % 8] += 1;
+  });
+  return {
+    underfilled: rowCounts.some((count, row) => count < ROW_CLUES[row])
+      || columnCounts.some((count, column) => count < COLUMN_CLUES[column]),
+    overfilled: rowCounts.some((count, row) => count > ROW_CLUES[row])
+      || columnCounts.some((count, column) => count > COLUMN_CLUES[column]),
+  };
 }
 
 function isValidSolution(board = cells, rowClues = ROW_CLUES, columnClues = COLUMN_CLUES) {
