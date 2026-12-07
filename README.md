@@ -1,6 +1,6 @@
-# PWA Starter
+# Track Puzzle
 
-A small, app-neutral HTML/CSS/JavaScript PWA shell for GitHub Pages. There is no bundler or dependency installation; the workflow stamps release metadata and publishes the files in the repository root.
+A mobile-first HTML/CSS/JavaScript track puzzle PWA for GitHub Pages. There is no bundler or dependency installation; the workflow stamps release metadata and publishes the files in the repository root.
 
 ## Check-in and release loop
 
@@ -27,4 +27,13 @@ The workflow uploads the repository root as the Pages artifact. Keep credentials
 - GitHub Actions stamps each deployment with its run number and attempt in `build.json` and the service-worker cache name. New check-ins therefore produce a new app cache automatically.
 - The service worker caches the app shell for offline startup. Keep the `__BUILD_ID__` marker in `sw.js`; the workflow replaces it in the deployed artifact.
 - iOS uses the linked 180×180 PNG Web Clip icon; if an existing Home Screen shortcut keeps its previous icon, remove that shortcut and add the site again after deployment.
-- This starter has no app data yet. When data is added, keep it separate from the service-worker cache and migrate it deliberately if its format changes.
+- Puzzle progress is stored locally on the device and is separate from the service-worker cache. There is no cross-device sync in this build.
+
+## Game rules in the current build
+
+- The first board is the fixed 8×8 track puzzle shown in the design reference. The two green endpoint pieces are fixed and count toward their row and column clues.
+- Place unlimited straight and corner pieces to make one continuous route from start to end. Every piece must connect to the route; branches, disconnected segments, and loops do not pass **Check**.
+- Clue numbers are black while under target, green when matched, and red when over. No-entry marks reserve empty cells and do not count as track.
+- Hints choose a misplaced piece first, then a missing solution piece. The same board arrangement produces the same hint. The first hint adds 10 seconds, with the penalty increasing by 10 seconds each use; hints cool down for 10 seconds.
+- The timer starts on the first puzzle interaction or when started with the timer control. It stops when **Check** accepts the route. Board progress and timer state are saved on the device.
+- Random puzzle generation and puzzle-of-the-day are planned for a later stage.

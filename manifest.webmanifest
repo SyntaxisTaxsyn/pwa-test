@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "PWA Starter",
-  "short_name": "PWA Starter",
-  "description": "A starter progressive web app.",
+  "name": "Track Puzzle",
+  "short_name": "Track Puzzle",
+  "description": "A track-placing logic puzzle.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
