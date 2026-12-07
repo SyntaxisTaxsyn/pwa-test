@@ -477,7 +477,7 @@ function isValidSolution(board = cells, rowClues = ROW_CLUES, columnClues = COLU
   if (!ENDPOINTS.has(cellIndex(START.row, START.col)) || !ENDPOINTS.has(cellIndex(FINISH.row, FINISH.col))) return false;
 
   for (const index of trackCells) {
-    const cell = cells[index];
+    const cell = board[index];
     const endpoint = ENDPOINTS.get(index);
     const row = Math.floor(index / 8);
     const col = index % 8;
