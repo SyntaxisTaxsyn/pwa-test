@@ -96,7 +96,8 @@ updateTimerAndHint();
 if (isSolved && !winDialog.open) winDialog.showModal();
 setInterval(updateTimerAndHint, 250);
 
-fetch("./build.json", { cache: "no-store" })
+const APP_BUILD_ID = document.querySelector('meta[name="app-build"]')?.content || "";
+fetch(`./build.json?build=${encodeURIComponent(APP_BUILD_ID)}`, { cache: "no-store" })
   .then((response) => response.ok ? response.json() : Promise.reject(new Error("Build information unavailable")))
   .then(({ build }) => {
     buildInfoElement.textContent = `Build ${build}`;
