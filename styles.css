@@ -32,3 +32,4 @@ body {
 h1 { margin: 0; font-size: clamp(2rem, 9vw, 3rem); line-height: 1.05; }
 .card > p:not(.eyebrow) { line-height: 1.6; }
 .status { margin-top: 2rem; color: #41647d; font-size: .9rem; }
+.build { margin-top: 1.5rem; color: #41647d; font-size: .85rem; font-variant-numeric: tabular-nums; }

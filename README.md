@@ -1,6 +1,6 @@
 # PWA Starter
 
-A small, app-neutral HTML/CSS/JavaScript PWA shell for GitHub Pages. There is no build step: GitHub Pages publishes the files in the repository root.
+A small, app-neutral HTML/CSS/JavaScript PWA shell for GitHub Pages. There is no bundler or dependency installation; the workflow stamps release metadata and publishes the files in the repository root.
 
 ## Check-in and release loop
 
@@ -8,7 +8,7 @@ A small, app-neutral HTML/CSS/JavaScript PWA shell for GitHub Pages. There is no
 2. Review the changed files and diff.
 3. Create a Git commit as the check-in point. A commit records a snapshot locally; it does not publish the site by itself.
 4. Push the commit to `main` or `master`. That push starts the GitHub Actions workflow in `.github/workflows/deploy.yml`.
-5. When the workflow succeeds, GitHub Pages serves that commit. Open the Pages URL on the phone and refresh the installed PWA to pick up the update.
+5. When the workflow succeeds, GitHub Pages serves that commit. Open the installed PWA; it checks for the new service worker, switches to the new cache, reloads, and displays the deployed build number.
 
 For changes you want to review before publishing, make a branch and merge it into the repository's default branch after review. Pushes to `main` or `master` deploy.
 
@@ -24,5 +24,6 @@ The workflow uploads the repository root as the Pages artifact. Keep credentials
 ## PWA notes
 
 - Asset and manifest URLs are relative so the app works at a GitHub project URL such as `https://account.github.io/repository/`.
-- The service worker caches the app shell for offline startup. Change `CACHE_NAME` in `sw.js` when changing the cached file list or cache behavior.
+- GitHub Actions stamps each deployment with its run number and attempt in `build.json` and the service-worker cache name. New check-ins therefore produce a new app cache automatically.
+- The service worker caches the app shell for offline startup. Keep the `__BUILD_ID__` marker in `sw.js`; the workflow replaces it in the deployed artifact.
 - This starter has no app data yet. When data is added, keep it separate from the service-worker cache and migrate it deliberately if its format changes.

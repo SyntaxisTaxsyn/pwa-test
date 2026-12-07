@@ -1,9 +1,10 @@
-const CACHE_NAME = "pwa-starter-v1";
+const CACHE_NAME = "pwa-starter-__BUILD_ID__";
 const APP_FILES = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
+  "./build.json",
   "./manifest.webmanifest",
   "./icons/icon.svg",
 ];

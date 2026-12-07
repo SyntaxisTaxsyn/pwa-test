@@ -24,6 +24,11 @@ jobs:
     steps:
       - name: Check out the repository
         uses: actions/checkout@v6
+      - name: Stamp deployment build number
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: python3 scripts/prepare_build.py
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Upload the site
