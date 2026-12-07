@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "PWA Starter",
+  "short_name": "PWA Starter",
+  "description": "A starter progressive web app.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#17324d",
+  "background_color": "#eef3f7",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
