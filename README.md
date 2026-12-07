@@ -17,7 +17,7 @@ For changes you want to review before publishing, make a branch and merge it int
 1. Create a GitHub repository and push this project to its `main` branch.
 2. In the repository, open **Settings → Pages** and set **Build and deployment → Source** to **GitHub Actions**.
 3. Open **Actions** and confirm that **Deploy PWA to GitHub Pages** completes. The deployment job exposes the published URL.
-4. Open that URL on the phone, then use the browser's **Add to Home Screen** option to install it.
+4. Open that URL on the phone and use the browser's **Add to Home Screen** option. On iPhone or iPad, open it in Safari and choose **Share → Add to Home Screen**.
 
 The workflow uploads the repository root as the Pages artifact. Keep credentials, local settings, and private data out of this repository.
 
@@ -26,4 +26,5 @@ The workflow uploads the repository root as the Pages artifact. Keep credentials
 - Asset and manifest URLs are relative so the app works at a GitHub project URL such as `https://account.github.io/repository/`.
 - GitHub Actions stamps each deployment with its run number and attempt in `build.json` and the service-worker cache name. New check-ins therefore produce a new app cache automatically.
 - The service worker caches the app shell for offline startup. Keep the `__BUILD_ID__` marker in `sw.js`; the workflow replaces it in the deployed artifact.
+- iOS uses the linked 180×180 PNG Web Clip icon; if an existing Home Screen shortcut keeps its previous icon, remove that shortcut and add the site again after deployment.
 - This starter has no app data yet. When data is added, keep it separate from the service-worker cache and migrate it deliberately if its format changes.
