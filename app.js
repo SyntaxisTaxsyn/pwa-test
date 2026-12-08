@@ -56,7 +56,9 @@ let ENDPOINTS = new Map([
   [cellIndex(START.row, START.col), START],
   [cellIndex(FINISH.row, FINISH.col), FINISH],
 ]);
-let PUZZLE = generatePuzzleFromRoute(SOLUTION);
+let ANCHORS = [];
+let PUZZLE = generatePuzzleFromRoute(SOLUTION, START, FINISH, chooseRandomAnchors(SOLUTION, START, FINISH));
+ANCHORS = PUZZLE.anchors;
 let ROW_CLUES = PUZZLE.rowClues;
 let COLUMN_CLUES = PUZZLE.columnClues;
 let SOLUTION_BY_CELL = new Map(PUZZLE.solution.map((piece) => [cellIndex(piece.row, piece.col), piece]));
@@ -78,7 +80,7 @@ const hintDetail = document.querySelector("#hint-detail");
 const rulesDialog = document.querySelector("#rules-dialog");
 const winDialog = document.querySelector("#win-dialog");
 
-let cells = createInitialBoard();
+let cells = createInitialBoard(START, FINISH, ANCHORS);
 let activeTool = null;
 let selectedCell = null;
 let hintCell = null;
@@ -150,11 +152,31 @@ function cellIndex(row, col) {
   return row * 8 + col;
 }
 
-function createInitialBoard(start = START, finish = FINISH) {
+function createInitialBoard(start = START, finish = FINISH, anchors = ANCHORS) {
   const board = Array(64).fill(null);
   board[cellIndex(start.row, start.col)] = { kind: "track", shape: start.shape, fixed: true };
   board[cellIndex(finish.row, finish.col)] = { kind: "track", shape: finish.shape, fixed: true };
+  for (const anchor of anchors) {
+    board[cellIndex(anchor.row, anchor.col)] = { kind: "track", shape: anchor.shape, fixed: true, anchor: true };
+  }
   return board;
+}
+
+function chooseRandomAnchors(route, start, finish, existingBoard = null) {
+  const endpoints = new Set([cellIndex(start.row, start.col), cellIndex(finish.row, finish.col)]);
+  const eligible = route.filter((piece) => {
+    const index = cellIndex(piece.row, piece.col);
+    if (endpoints.has(index)) return false;
+    if (!existingBoard) return true;
+    const existing = existingBoard[index];
+    return !existing || (existing.kind === "track" && existing.shape === piece.shape);
+  });
+  for (let index = eligible.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    [eligible[index], eligible[swapIndex]] = [eligible[swapIndex], eligible[index]];
+  }
+  const count = Math.min(eligible.length, 1 + Math.floor(Math.random() * 3));
+  return eligible.slice(0, count).map(({ row, col, shape }) => ({ row, col, shape }));
 }
 
 function isOutwardEndpoint(endpoint) {
@@ -236,6 +258,7 @@ function renderGrid() {
     const classes = ["cell"];
     if (endpoint?.name === "Start") classes.push("is-start");
     if (endpoint?.name === "End") classes.push("is-end");
+    if (cell?.anchor) classes.push("is-anchor");
     if (selectedCell === index) classes.push("is-selected");
     if (hintCell === index) classes.push("is-hint");
     if (wrongCells.has(index)) classes.push("is-wrong");
@@ -246,8 +269,9 @@ function renderGrid() {
     if (cell?.kind === "block") content = noEntryGraphic();
     if (!cell && hintCell === index && hintShape) content = trackGraphic(hintShape, "is-ghost");
 
+    const fixedDescription = endpoint ? `, fixed ${endpoint.name.toLowerCase()}` : cell?.anchor ? ", fixed anchor piece" : "";
     const pieceDescription = cell?.kind === "track"
-      ? `${PIECES[cell.shape]?.label || "Track"}${cell.fixed ? `, fixed ${endpoint.name.toLowerCase()}` : ""}`
+      ? `${PIECES[cell.shape]?.label || "Track"}${cell.fixed ? fixedDescription : ""}`
       : cell?.kind === "block" ? "marked no entry" : "empty";
     return `<button class="${classes.join(" ")}" type="button" role="gridcell" data-index="${index}" aria-label="Row ${row + 1}, column ${col + 1}, ${pieceDescription}" aria-selected="${selectedCell === index}" ${cell?.fixed ? "aria-disabled=\"true\"" : ""}>${content}</button>`;
   }).join("");
@@ -312,7 +336,7 @@ function applyTool(index, tool) {
   const existing = cells[index];
   if (existing?.fixed) {
     selectedCell = null;
-    showMessage("The green start and end pieces are fixed.", "error");
+    showMessage("The green endpoints and grey anchor pieces are fixed.", "error");
     renderGrid();
     return;
   }
@@ -476,7 +500,7 @@ function getClueState(board = cells) {
   };
 }
 
-function isValidSolution(board = cells, rowClues = ROW_CLUES, columnClues = COLUMN_CLUES, endpoints = ENDPOINTS, start = START, finish = FINISH) {
+function isValidSolution(board = cells, rowClues = ROW_CLUES, columnClues = COLUMN_CLUES, endpoints = ENDPOINTS, start = START, finish = FINISH, anchors = ANCHORS) {
   const rowCounts = Array(8).fill(0);
   const columnCounts = Array(8).fill(0);
   const trackCells = [];
@@ -497,6 +521,11 @@ function isValidSolution(board = cells, rowClues = ROW_CLUES, columnClues = COLU
   if (columnCounts.some((count, col) => count !== columnClues[col])) return false;
   if (!endpoints.has(cellIndex(start.row, start.col)) || !endpoints.has(cellIndex(finish.row, finish.col))) return false;
   if (!isOutwardEndpoint(start) || !isOutwardEndpoint(finish)) return false;
+  if (anchors.some((anchor) => {
+    const index = cellIndex(anchor.row, anchor.col);
+    return endpoints.has(index) || board[index]?.kind !== "track"
+      || board[index]?.shape !== anchor.shape || !board[index]?.fixed;
+  })) return false;
 
   for (const index of trackCells) {
     const cell = board[index];
@@ -540,13 +569,25 @@ function isValidSolution(board = cells, rowClues = ROW_CLUES, columnClues = COLU
   return visited.has(finishIndex) && visited.size === trackCells.length;
 }
 
-function generatePuzzleFromRoute(route, start = START, finish = FINISH, maxSearchNodes = Infinity) {
+function generatePuzzleFromRoute(route, start = START, finish = FINISH, anchors = [], maxSearchNodes = Infinity) {
+  if (!Array.isArray(anchors) || anchors.length > 3) throw new Error("Puzzle may contain at most three anchor pieces.");
   const solution = route.map((piece) => ({ ...piece }));
   const rowClues = Array(8).fill(0);
   const columnClues = Array(8).fill(0);
   const occupied = new Set();
   const endpoints = new Map([[cellIndex(start.row, start.col), start], [cellIndex(finish.row, finish.col), finish]]);
-  const board = createInitialBoard(start, finish);
+  const anchorsByCell = new Map(anchors.map((anchor) => [cellIndex(anchor.row, anchor.col), anchor]));
+  const anchorIndices = new Set();
+  for (const anchor of anchors) {
+    const index = cellIndex(anchor.row, anchor.col);
+    if (!Number.isInteger(anchor.row) || !Number.isInteger(anchor.col)
+      || anchor.row < 0 || anchor.row > 7 || anchor.col < 0 || anchor.col > 7
+      || !PIECES[anchor.shape] || endpoints.has(index) || anchorIndices.has(index)) {
+      throw new Error("Puzzle contains an invalid or duplicate anchor piece.");
+    }
+    anchorIndices.add(index);
+  }
+  const board = createInitialBoard(start, finish, anchors);
 
   for (const piece of solution) {
     if (!Number.isInteger(piece.row) || !Number.isInteger(piece.col)
@@ -556,26 +597,28 @@ function generatePuzzleFromRoute(route, start = START, finish = FINISH, maxSearc
     }
     const index = cellIndex(piece.row, piece.col);
     if (occupied.has(index)) throw new Error("Puzzle route visits a cell more than once.");
+    const anchor = anchorsByCell.get(index);
+    if (anchor && anchor.shape !== piece.shape) throw new Error("Anchor piece does not match the puzzle route.");
     occupied.add(index);
     rowClues[piece.row] += 1;
     columnClues[piece.col] += 1;
-    board[index] = { kind: "track", shape: piece.shape, ...(endpoints.has(index) ? { fixed: true } : {}) };
+    board[index] = { kind: "track", shape: piece.shape, ...(endpoints.has(index) || anchor ? { fixed: true } : {}), ...(anchor ? { anchor: true } : {}) };
   }
 
   if (cellIndex(solution[0]?.row, solution[0]?.col) !== cellIndex(start.row, start.col)
     || cellIndex(solution.at(-1)?.row, solution.at(-1)?.col) !== cellIndex(finish.row, finish.col)
-    || !isValidSolution(board, rowClues, columnClues, endpoints, start, finish)) {
+    || !isValidSolution(board, rowClues, columnClues, endpoints, start, finish, anchors)) {
     throw new Error("Puzzle route does not form a valid track solution.");
   }
 
-  const solutionCount = countPuzzleSolutions(rowClues, columnClues, 2, start, finish, maxSearchNodes);
+  const solutionCount = countPuzzleSolutions(rowClues, columnClues, 2, start, finish, anchors, maxSearchNodes);
   if (solutionCount !== 1) {
     throw new Error(`Puzzle must have exactly one solution; found ${solutionCount >= 2 ? "multiple" : "none"}.`);
   }
-  return { solution, rowClues, columnClues, solutionCount, start, finish };
+  return { solution, rowClues, columnClues, solutionCount, start, finish, anchors: anchors.map((anchor) => ({ ...anchor })) };
 }
 
-function countPuzzleSolutions(rowClues, columnClues, limit = 2, start = START, finish = FINISH, maxSearchNodes = Infinity) {
+function countPuzzleSolutions(rowClues, columnClues, limit = 2, start = START, finish = FINISH, anchors = [], maxSearchNodes = Infinity) {
   if (rowClues.length !== 8 || columnClues.length !== 8
     || rowClues.some((count) => !Number.isInteger(count) || count < 0 || count > 8)
     || columnClues.some((count) => !Number.isInteger(count) || count < 0 || count > 8)) return 0;
@@ -587,6 +630,17 @@ function countPuzzleSolutions(rowClues, columnClues, limit = 2, start = START, f
 
   const countsByRow = Array(8).fill(0);
   const countsByColumn = Array(8).fill(0);
+  const anchorsByCell = new Map(anchors.map((anchor) => [cellIndex(anchor.row, anchor.col), anchor]));
+  const endpointIndices = new Set([cellIndex(start.row, start.col), cellIndex(finish.row, finish.col)]);
+  const anchorIndices = new Set();
+  if (anchors.length > 3 || anchors.some((anchor) => {
+    const index = cellIndex(anchor.row, anchor.col);
+    const invalid = !Number.isInteger(anchor.row) || !Number.isInteger(anchor.col)
+      || anchor.row < 0 || anchor.row > 7 || anchor.col < 0 || anchor.col > 7
+      || !PIECES[anchor.shape] || endpointIndices.has(index) || anchorIndices.has(index);
+    anchorIndices.add(index);
+    return invalid;
+  })) return 0;
   const path = [cellIndex(start.row, start.col)];
   const visited = new Set(path);
   countsByRow[start.row] += 1;
@@ -613,7 +667,7 @@ function countPuzzleSolutions(rowClues, columnClues, limit = 2, start = START, f
   }
 
   function buildBoard() {
-    const candidate = createInitialBoard(start, finish);
+    const candidate = createInitialBoard(start, finish, anchors);
     for (let index = 0; index < path.length; index += 1) {
       const cell = path[index];
       const row = Math.floor(cell / 8);
@@ -626,7 +680,9 @@ function countPuzzleSolutions(rowClues, columnClues, limit = 2, start = START, f
       const shape = Object.entries(PIECES).find(([, piece]) => edges.every((edge) => piece.edges.includes(edge)) && piece.edges.every((edge) => edges.includes(edge)))?.[0];
       if (!shape) return null;
       if ((index === 0 && shape !== start.shape) || (index === path.length - 1 && shape !== finish.shape)) return null;
-      candidate[cellIndex(row, col)] = { kind: "track", shape, ...(cell === cellIndex(start.row, start.col) || cell === cellIndex(finish.row, finish.col) ? { fixed: true } : {}) };
+      const anchor = anchorsByCell.get(cell);
+      if (anchor && anchor.shape !== shape) return null;
+      candidate[cell] = { kind: "track", shape, ...(cell === cellIndex(start.row, start.col) || cell === cellIndex(finish.row, finish.col) || anchor ? { fixed: true } : {}), ...(anchor ? { anchor: true } : {}) };
     }
     return candidate;
   }
@@ -640,10 +696,11 @@ function countPuzzleSolutions(rowClues, columnClues, limit = 2, start = START, f
     }
     if (current === cellIndex(finish.row, finish.col)) {
       if (countsByRow.every((count, row) => count === rowClues[row])
-        && countsByColumn.every((count, col) => count === columnClues[col])) {
+        && countsByColumn.every((count, col) => count === columnClues[col])
+        && anchors.every((anchor) => visited.has(cellIndex(anchor.row, anchor.col)))) {
         const candidate = buildBoard();
         const endpointMap = new Map([[cellIndex(start.row, start.col), start], [cellIndex(finish.row, finish.col), finish]]);
-        if (candidate && isValidSolution(candidate, rowClues, columnClues, endpointMap, start, finish)) solutions += 1;
+        if (candidate && isValidSolution(candidate, rowClues, columnClues, endpointMap, start, finish, anchors)) solutions += 1;
       }
       return;
     }
@@ -750,7 +807,8 @@ function generateRandomPuzzleCandidate() {
       return { row, col, shape };
     });
     try {
-      return generatePuzzleFromRoute(route, start, finish, 12000);
+      const anchors = chooseRandomAnchors(route, start, finish);
+      return generatePuzzleFromRoute(route, start, finish, anchors, 12000);
     } catch (error) {
       // Most random routes have ambiguous clues; keep trying until one is unique.
     }
@@ -786,14 +844,20 @@ function transformPuzzle(puzzle, transformIndex) {
     const shape = Object.entries(PIECES).find(([, piece]) => piece.edges.every((edge) => edges.includes(edge)) && edges.every((edge) => piece.edges.includes(edge)))?.[0];
     return { ...cell, shape };
   });
+  const anchors = (puzzle.anchors || []).map((anchor) => {
+    const position = point(anchor.row, anchor.col);
+    const transformedPiece = route.find((piece) => piece.row === position.row && piece.col === position.col);
+    return { ...position, shape: transformedPiece?.shape || anchor.shape };
+  });
   start.shape = route[0].shape;
   finish.shape = route.at(-1).shape;
-  return { route, start, finish };
+  return { route, start, finish, anchors };
 }
 
-function installPuzzle(route, start, finish, puzzle = generatePuzzleFromRoute(route, start, finish)) {
+function installPuzzle(route, start, finish, anchors = [], puzzle = generatePuzzleFromRoute(route, start, finish, anchors)) {
   START = { ...start };
   FINISH = { ...finish };
+  ANCHORS = puzzle.anchors.map((anchor) => ({ ...anchor }));
   SOLUTION = puzzle.solution.map((piece) => ({ ...piece }));
   ENDPOINTS = new Map([[cellIndex(START.row, START.col), START], [cellIndex(FINISH.row, FINISH.col), FINISH]]);
   PUZZLE = puzzle;
@@ -809,10 +873,14 @@ function generateNewPuzzle() {
   let candidate = null;
   for (let attempt = 0; attempt < 2 && !candidate; attempt += 1) candidate = generateRandomPuzzleCandidate();
   if (candidate) {
-    installPuzzle(candidate.solution, candidate.start, candidate.finish, candidate);
+    installPuzzle(candidate.solution, candidate.start, candidate.finish, candidate.anchors, candidate);
   } else {
-    const transformed = transformPuzzle({ solution: SOLUTION, start: START, finish: FINISH }, 1 + Math.floor(Math.random() * 7));
-    installPuzzle(transformed.route, transformed.start, transformed.finish);
+    const transformed = transformPuzzle({ solution: SOLUTION, start: START, finish: FINISH, anchors: ANCHORS }, 1 + Math.floor(Math.random() * 7));
+    const fallbackAnchors = transformed.anchors.length
+      ? transformed.anchors
+      : chooseRandomAnchors(transformed.route, transformed.start, transformed.finish);
+    const fallbackPuzzle = generatePuzzleFromRoute(transformed.route, transformed.start, transformed.finish, fallbackAnchors);
+    installPuzzle(transformed.route, transformed.start, transformed.finish, fallbackAnchors, fallbackPuzzle);
   }
   resetGame();
   rulesDialog.close();
@@ -883,7 +951,7 @@ function formatTime(milliseconds) {
 
 function saveGame() {
   const saved = {
-    puzzle: { start: START, finish: FINISH, solution: SOLUTION },
+    puzzle: { start: START, finish: FINISH, solution: SOLUTION, anchors: ANCHORS },
     cells,
     activeTool,
     selectedCell,
@@ -911,11 +979,15 @@ function restoreGame() {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
     if (!saved || !Array.isArray(saved.cells) || saved.cells.length !== 64) return;
     if (saved.puzzle?.start && saved.puzzle?.finish && Array.isArray(saved.puzzle.solution)) {
-      const restoredPuzzle = generatePuzzleFromRoute(saved.puzzle.solution, saved.puzzle.start, saved.puzzle.finish);
-      installPuzzle(restoredPuzzle.solution, restoredPuzzle.start, restoredPuzzle.finish, restoredPuzzle);
+      const savedAnchors = Array.isArray(saved.puzzle.anchors)
+        ? saved.puzzle.anchors
+        : chooseRandomAnchors(saved.puzzle.solution, saved.puzzle.start, saved.puzzle.finish, saved.cells);
+      const restoredPuzzle = generatePuzzleFromRoute(saved.puzzle.solution, saved.puzzle.start, saved.puzzle.finish, savedAnchors);
+      installPuzzle(restoredPuzzle.solution, restoredPuzzle.start, restoredPuzzle.finish, restoredPuzzle.anchors, restoredPuzzle);
     }
+    const fixedPieces = createInitialBoard();
     cells = saved.cells.map((cell, index) => {
-      if (ENDPOINTS.has(index)) return createInitialBoard()[index];
+      if (fixedPieces[index]?.fixed) return fixedPieces[index];
       if (cell?.kind === "track" && PIECES[cell.shape]) return { kind: "track", shape: cell.shape };
       if (cell?.kind === "block") return { kind: "block" };
       return null;
@@ -969,7 +1041,8 @@ function showSolution() {
     cells[cellIndex(piece.row, piece.col)] = {
       kind: "track",
       shape: piece.shape,
-      ...(ENDPOINTS.has(cellIndex(piece.row, piece.col)) ? { fixed: true } : {}),
+      ...(ENDPOINTS.has(cellIndex(piece.row, piece.col)) ? { fixed: true }
+        : ANCHORS.some((anchor) => cellIndex(anchor.row, anchor.col) === cellIndex(piece.row, piece.col)) ? { fixed: true, anchor: true } : {}),
     };
   }
   activeTool = null;

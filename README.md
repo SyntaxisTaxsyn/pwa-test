@@ -31,8 +31,8 @@ The workflow uploads the repository root as the Pages artifact. Keep credentials
 
 ## Game rules in the current build
 
-- The first board is the fixed 8×8 track puzzle shown in the design reference. **New puzzle** in the rules menu generates a new route with start and end pieces at randomized board-edge positions; endpoints may be straight or curved and must exit the board.
-- Clues are generated from the intended completed route. The built-in path solver counts solutions up to two and refuses to load a puzzle unless exactly one valid route satisfies the clues and endpoint rules. If a random route cannot be validated quickly, the generator uses a symmetry-transformed version of the last validated puzzle.
+- The first board is the fixed 8×8 track puzzle shown in the design reference. Each puzzle has 1–3 grey anchor pieces selected from the route, excluding the endpoints. Anchors display their required piece and cannot be changed. **New puzzle** in the rules menu generates a new route with start and end pieces at randomized board-edge positions; endpoints may be straight or curved and must exit the board.
+- Clues are generated from the intended completed route. The built-in path solver counts solutions up to two and refuses to load a puzzle unless exactly one valid route satisfies the row and column clues, fixed endpoint exits, and anchor pieces. If a random route cannot be validated quickly, the generator uses a symmetry-transformed version of the last validated puzzle.
 - Temporary **Show solution** and **Clear board** controls are available while the puzzle is being built and tested.
 - Place unlimited straight and corner pieces to make one continuous route from start to end. Every piece must connect to the route; branches, disconnected segments, and loops do not pass **Check**.
 - Clue numbers are black while under target, green when matched, and red when over. No-entry marks reserve empty cells and do not count as track.

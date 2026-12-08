@@ -63,7 +63,7 @@
 
       <section class="palette" aria-label="Track pieces and marking tools" id="palette"></section>
 
-      <p class="board-help" id="board-help">The green cells are fixed start and end pieces. Clue numbers count every track cell.</p>
+      <p class="board-help" id="board-help">Green cells are the fixed endpoints; grey track pieces are fixed anchors. All track cells count toward clues.</p>
       <p class="build-info" id="build-info" aria-label="Deployed build"></p>
     </main>
 
@@ -74,9 +74,10 @@
         <ul>
           <li>Connect the green start and end with one continuous track.</li>
           <li>Start and end pieces sit on the board edge and their track exits the board. Use New puzzle for a randomly generated, uniquely solvable layout.</li>
+          <li>Grey anchor pieces show part of the solution and cannot be changed. Each new puzzle has 1–3 anchors, not counting its endpoints.</li>
           <li>Match every row and column clue. The green numbers are complete; red means too many pieces.</li>
           <li>Select a piece, then tap cells for repeated placement. Tap the active piece again to clear it; then you can select a cell first.</li>
-          <li>Use the red marker to reserve an empty cell. Select the eraser to remove a piece or marker.</li>
+          <li>Use the red marker to reserve an empty cell. Select the eraser to remove a piece or marker; fixed endpoints and grey anchors cannot be erased.</li>
           <li>Check tests the full route. Hints show a required piece or point out a misplaced one; they add 10, then 20, then 30 seconds, with a 10-second cooldown.</li>
         </ul>
         <div class="dialog-actions">

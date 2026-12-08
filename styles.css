@@ -177,6 +177,7 @@ button { font: inherit; -webkit-tap-highlight-color: transparent; }
 .cell:nth-last-child(-n + 8) { border-bottom: 0; }
 .cell.is-start,
 .cell.is-end { background: #05a23c; }
+.cell.is-anchor { background: #c9cbd0; }
 .cell.is-selected { box-shadow: inset 0 0 0 3px #236aab; z-index: 1; }
 .cell.is-hint { outline: 3px dashed var(--hint); outline-offset: -5px; z-index: 2; }
 .cell.is-wrong { background-color: #fff0f0; }
