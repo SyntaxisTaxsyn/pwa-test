@@ -73,12 +73,16 @@
         <h2>How to play</h2>
         <ul>
           <li>Connect the green start and end with one continuous track.</li>
+          <li>Start and end pieces sit on the board edge and their track exits the board. Use New puzzle for a randomly generated, uniquely solvable layout.</li>
           <li>Match every row and column clue. The green numbers are complete; red means too many pieces.</li>
           <li>Select a piece, then tap cells for repeated placement. Tap the active piece again to clear it; then you can select a cell first.</li>
           <li>Use the red marker to reserve an empty cell. Select the eraser to remove a piece or marker.</li>
           <li>Check tests the full route. Hints show a required piece or point out a misplaced one; they add 10, then 20, then 30 seconds, with a 10-second cooldown.</li>
         </ul>
-        <button class="secondary-button" id="reset-button" type="button">Reset puzzle</button>
+        <div class="dialog-actions">
+          <button class="secondary-button" id="reset-button" type="button">Reset puzzle</button>
+          <button class="secondary-button" id="new-puzzle-button" type="button">New puzzle</button>
+        </div>
       </div>
     </dialog>
 

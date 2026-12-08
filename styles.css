@@ -275,6 +275,8 @@ button { font: inherit; -webkit-tap-highlight-color: transparent; }
 .dialog-content p,
 .dialog-content li { line-height: 1.5; }
 .dialog-content ul { padding-left: 1.2rem; }
+.dialog-actions { display: flex; flex-wrap: wrap; gap: .65rem; }
+.dialog-actions .secondary-button { flex: 1 1 8rem; }
 .dialog-close { position: absolute; top: .65rem; right: .7rem; width: 2.5rem; height: 2.5rem; border: 0; border-radius: 50%; background: #e6e9ec; font-size: 1.5rem; cursor: pointer; }
 .secondary-button { min-height: 2.8rem; padding: .55rem 1rem; border: 0; border-radius: .45rem; color: #fff; background: #17324d; font-weight: 650; cursor: pointer; }
 .win-dialog { text-align: center; }
