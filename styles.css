@@ -154,6 +154,7 @@ button { font: inherit; -webkit-tap-highlight-color: transparent; }
   aspect-ratio: 1;
   background: #fff;
   border: 2px solid var(--line);
+  overflow: hidden;
   touch-action: manipulation;
 }
 
@@ -163,11 +164,11 @@ button { font: inherit; -webkit-tap-highlight-color: transparent; }
   left: 0;
   top: 0;
   display: block;
-  width: 23%;
+  width: 16%;
   height: auto;
   max-width: none;
   pointer-events: none;
-  transform-origin: center;
+  transform-origin: 37.37% 93.75%;
   will-change: left, top, transform;
 }
 

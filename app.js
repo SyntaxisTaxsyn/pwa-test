@@ -1,6 +1,11 @@
 const STORAGE_KEY = "track-puzzle-state-v1";
 const HINT_BASE_PENALTY_SECONDS = 10;
 const HINT_COOLDOWN_SECONDS = 10;
+const TRAIN_IMAGE_WIDTH_PERCENT = 16;
+const TRAIN_IMAGE_HEIGHT_PERCENT = TRAIN_IMAGE_WIDTH_PERCENT * 112 / 198;
+// Pivot the sprite at the midpoint of its wheel contact line in icons/Train.png.
+const TRAIN_TRACK_ANCHOR_X = 74 / 198;
+const TRAIN_TRACK_ANCHOR_Y = 105 / 112;
 
 const DIRECTIONS = {
   N: { row: -1, col: 0, opposite: "S" },
@@ -403,6 +408,7 @@ function updateTimerAndHint() {
   timerIcon.textContent = timerRunning ? "Ⅱ" : "▶";
   timerButton.setAttribute("aria-label", timerRunning ? `Pause timer, current score time ${formatTime(totalMs)}` : `Start or resume timer, current score time ${formatTime(totalMs)}`);
   timerButton.disabled = isSolved || checkInProgress;
+  checkButton.disabled = isSolved || checkInProgress;
 
   const remainingMs = Math.max(0, hintCooldownUntil - Date.now());
   const coolingDown = remainingMs > 0;
@@ -476,7 +482,7 @@ async function checkPuzzle() {
   try {
     const runner = gridElement.querySelector("#train-runner");
     const trace = traceTrainRoute();
-    await animateTrain(runner, trace.points, trace.cellsVisited);
+    await animateTrain(runner, trace.points);
     solved = trace.reachedEnd && isValidSolution();
 
     if (solved) {
@@ -626,7 +632,7 @@ function oppositeDirection(direction) {
   return DIRECTIONS[direction]?.opposite;
 }
 
-async function animateTrain(runner, points, cellsVisited) {
+async function animateTrain(runner, points) {
   if (!runner || !points.length) return;
   runner.hidden = false;
 
@@ -647,14 +653,16 @@ async function animateTrain(runner, points, cellsVisited) {
     distances.push(distances.at(-1) + Math.hypot(dx, dy));
   }
   const totalDistance = distances.at(-1) || 1;
+  const imageAnchorLeft = TRAIN_IMAGE_WIDTH_PERCENT * TRAIN_TRACK_ANCHOR_X;
+  const imageAnchorTop = TRAIN_IMAGE_HEIGHT_PERCENT * TRAIN_TRACK_ANCHOR_Y;
   const keyframes = adjusted.map((point, index) => ({
-    left: `${point.x / 8 * 100}%`,
-    top: `${point.y / 8 * 100}%`,
-    transform: `translate(-50%, -50%) rotate(${point.angle}deg)`,
+    left: `calc(${point.x / 8 * 100}% - ${imageAnchorLeft}%)`,
+    top: `calc(${point.y / 8 * 100}% - ${imageAnchorTop}%)`,
+    transform: `rotate(${point.angle}deg)`,
     offset: distances[index] / totalDistance,
   }));
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const duration = reducedMotion ? 1 : Math.max(650, totalDistance * 220);
+  const duration = reducedMotion ? 1 : Math.max(650, totalDistance * 440);
   const animation = runner.animate(keyframes, { duration, easing: "linear", fill: "forwards" });
   await animation.finished;
 }
@@ -1195,6 +1203,7 @@ function restoreGame() {
 
 function resetGame() {
   if (checkInProgress) return;
+  if (winDialog.open) winDialog.close();
   cells = createInitialBoard();
   activeTool = null;
   selectedCell = null;
