@@ -4,6 +4,7 @@ const HINT_COOLDOWN_SECONDS = 10;
 const TRAIN_IMAGE_WIDTH_PERCENT = 16;
 const TRAIN_IMAGE_HEIGHT_PERCENT = TRAIN_IMAGE_WIDTH_PERCENT * 112 / 198;
 const TRAIN_SPRITE_FRAME_COUNT = 24;
+const TRAIN_WHEEL_SPEED_FACTOR = 0.5;
 const TRAIN_WHEEL_CIRCUMFERENCE_CELLS = 2 * Math.PI * (TRAIN_IMAGE_WIDTH_PERCENT / 100) * (22 / 198) * 8;
 // Pivot the sprite at the midpoint of its wheel contact line in icons/TrainWheelSprite.png.
 const TRAIN_TRACK_ANCHOR_X = 74 / 198;
@@ -684,7 +685,10 @@ async function animateTrain(runner, points, { crash = false } = {}) {
     const updateWheelFrame = () => {
       const elapsed = Math.max(0, Number(animation.currentTime) || 0);
       const travelled = Math.min(totalDistance, elapsed / duration * totalDistance);
-      const frame = Math.floor(travelled / TRAIN_WHEEL_CIRCUMFERENCE_CELLS * TRAIN_SPRITE_FRAME_COUNT)
+      const rotationSteps = Math.floor(
+        travelled / TRAIN_WHEEL_CIRCUMFERENCE_CELLS * TRAIN_SPRITE_FRAME_COUNT * TRAIN_WHEEL_SPEED_FACTOR,
+      );
+      const frame = (TRAIN_SPRITE_FRAME_COUNT - (rotationSteps % TRAIN_SPRITE_FRAME_COUNT))
         % TRAIN_SPRITE_FRAME_COUNT;
       runner.style.backgroundPosition = `${frame / (TRAIN_SPRITE_FRAME_COUNT - 1) * 100}% 0%`;
       if (animation.playState === "running") spriteFrameRequest = requestAnimationFrame(updateWheelFrame);
