@@ -77,6 +77,7 @@ const timerValue = document.querySelector("#timer-value");
 const hintButton = document.querySelector("#hint-button");
 const hintLabel = document.querySelector("#hint-label");
 const hintDetail = document.querySelector("#hint-detail");
+const checkButton = document.querySelector("#check-button");
 const rulesDialog = document.querySelector("#rules-dialog");
 const winDialog = document.querySelector("#win-dialog");
 
@@ -94,6 +95,7 @@ let timerStartedAt = null;
 let hasStarted = false;
 let timerRunning = false;
 let isSolved = false;
+let checkInProgress = false;
 
 restoreGame();
 renderAll();
@@ -118,12 +120,14 @@ document.querySelector("#timer-button").addEventListener("click", toggleTimer);
 document.querySelector("#show-solution-button").addEventListener("click", showSolution);
 document.querySelector("#clear-board-button").addEventListener("click", resetGame);
 document.querySelector("#reset-button").addEventListener("click", () => {
+  if (checkInProgress) return;
   if (!window.confirm("Reset the board, timer, and hints for this puzzle?")) return;
   resetGame();
   rulesDialog.close();
 });
 document.querySelector("#new-puzzle-button").addEventListener("click", generateNewPuzzle);
 document.querySelector("#play-again-button").addEventListener("click", () => {
+  if (checkInProgress) return;
   winDialog.close();
   resetGame();
 });
@@ -132,12 +136,14 @@ document.querySelectorAll("[data-close]").forEach((button) => {
 });
 
 gridElement.addEventListener("click", (event) => {
+  if (checkInProgress) return;
   const cellButton = event.target.closest(".cell");
   if (!cellButton) return;
   selectCell(Number(cellButton.dataset.index));
 });
 
 paletteElement.addEventListener("click", (event) => {
+  if (checkInProgress) return;
   const toolButton = event.target.closest(".palette-button");
   if (!toolButton) return;
   selectTool(toolButton.dataset.tool);
@@ -274,7 +280,7 @@ function renderGrid() {
       ? `${PIECES[cell.shape]?.label || "Track"}${cell.fixed ? fixedDescription : ""}`
       : cell?.kind === "block" ? "marked no entry" : "empty";
     return `<button class="${classes.join(" ")}" type="button" role="gridcell" data-index="${index}" aria-label="Row ${row + 1}, column ${col + 1}, ${pieceDescription}" aria-selected="${selectedCell === index}" ${cell?.fixed ? "aria-disabled=\"true\"" : ""}>${content}</button>`;
-  }).join("");
+  }).join("") + '<img class="train-runner" id="train-runner" src="./icons/Train.png" alt="" aria-hidden="true" draggable="false" hidden>';
 }
 
 function renderPalette() {
@@ -296,7 +302,7 @@ function renderPalette() {
 }
 
 function selectTool(tool) {
-  if (isSolved) return;
+  if (isSolved || checkInProgress) return;
   startOnInteraction();
   if (activeTool === tool && selectedCell === null) {
     activeTool = null;
@@ -319,7 +325,7 @@ function selectTool(tool) {
 }
 
 function selectCell(index) {
-  if (isSolved) return;
+  if (isSolved || checkInProgress) return;
   startOnInteraction();
   selectedCell = index;
   clearHint();
@@ -375,7 +381,7 @@ function startOnInteraction() {
 }
 
 function toggleTimer() {
-  if (isSolved) return;
+  if (isSolved || checkInProgress) return;
   if (timerRunning) {
     elapsedBaseMs = getElapsedMs();
     timerRunning = false;
@@ -396,17 +402,17 @@ function updateTimerAndHint() {
   timerValue.textContent = formatTime(totalMs);
   timerIcon.textContent = timerRunning ? "Ⅱ" : "▶";
   timerButton.setAttribute("aria-label", timerRunning ? `Pause timer, current score time ${formatTime(totalMs)}` : `Start or resume timer, current score time ${formatTime(totalMs)}`);
-  timerButton.disabled = isSolved;
+  timerButton.disabled = isSolved || checkInProgress;
 
   const remainingMs = Math.max(0, hintCooldownUntil - Date.now());
   const coolingDown = remainingMs > 0;
-  hintButton.disabled = coolingDown || isSolved;
+  hintButton.disabled = coolingDown || isSolved || checkInProgress;
   hintLabel.textContent = coolingDown ? "Hint" : "Hint";
   hintDetail.textContent = coolingDown ? formatTime(remainingMs) : `+${HINT_BASE_PENALTY_SECONDS * (hintCount + 1)}s`;
 }
 
 function giveHint() {
-  if (isSolved || Date.now() < hintCooldownUntil) return;
+  if (isSolved || checkInProgress || Date.now() < hintCooldownUntil) return;
   startOnInteraction();
 
   const wrong = [...findWrongCells()].filter((index) => !cells[index]?.fixed).sort((a, b) => a - b);
@@ -455,33 +461,202 @@ function giveHint() {
   saveGame();
 }
 
-function checkPuzzle() {
-  if (isSolved) return;
+async function checkPuzzle() {
+  if (isSolved || checkInProgress) return;
   startOnInteraction();
-  if (!isValidSolution()) {
-    const clueState = getClueState();
-    const message = clueState.underfilled && !clueState.overfilled
-      ? "The puzzle is incomplete. Fill the remaining track cells before checking."
-      : "That solution is wrong.";
-    showMessage(message, "error");
-    renderGrid();
-    saveGame();
-    return;
-  }
+  checkInProgress = true;
+  checkButton.disabled = true;
+  timerButton.disabled = true;
+  hintButton.disabled = true;
+  gridElement.setAttribute("aria-busy", "true");
+  showMessage("The train is testing your track…", "");
+  renderGrid();
 
-  isSolved = true;
-  elapsedBaseMs = getElapsedMs();
-  timerRunning = false;
-  timerStartedAt = null;
-  selectedCell = null;
-  clearHint();
-  const scoreTime = elapsedBaseMs + penaltySeconds * 1000;
-  document.querySelector("#final-time").textContent = `Final time: ${formatTime(scoreTime)}`;
-  document.querySelector("#final-penalty").textContent = `Hint penalty: ${formatTime(penaltySeconds * 1000)}`;
-  showMessage("Correct! Track complete.", "success");
-  renderAll();
-  saveGame();
-  winDialog.showModal();
+  let solved = false;
+  try {
+    const runner = gridElement.querySelector("#train-runner");
+    const trace = traceTrainRoute();
+    await animateTrain(runner, trace.points, trace.cellsVisited);
+    solved = trace.reachedEnd && isValidSolution();
+
+    if (solved) {
+      isSolved = true;
+      elapsedBaseMs = getElapsedMs();
+      timerRunning = false;
+      timerStartedAt = null;
+      selectedCell = null;
+      clearHint();
+      const scoreTime = elapsedBaseMs + penaltySeconds * 1000;
+      document.querySelector("#final-time").textContent = `Final time: ${formatTime(scoreTime)}`;
+      document.querySelector("#final-penalty").textContent = `Hint penalty: ${formatTime(penaltySeconds * 1000)}`;
+      showMessage("Correct! Track complete.", "success");
+    } else {
+      const clueState = getClueState();
+      const message = clueState.underfilled && !clueState.overfilled
+        ? "The puzzle is incomplete. Fill the remaining track cells before checking."
+        : "That solution is wrong.";
+      showMessage(message, "error");
+    }
+  } catch (error) {
+    console.warn("Could not animate the train along the track.", error);
+    showMessage("That solution is wrong.", "error");
+  } finally {
+    checkInProgress = false;
+    checkButton.disabled = isSolved;
+    gridElement.removeAttribute("aria-busy");
+    renderAll();
+    saveGame();
+    if (solved) winDialog.showModal();
+  }
+}
+
+function traceTrainRoute() {
+  const points = [];
+  const visited = new Set();
+  let index = cellIndex(START.row, START.col);
+  let entry = START.external;
+  const initialPort = edgePort(entry);
+  const initialDelta = DIRECTIONS[entry];
+  points.push({
+    x: START.col + initialPort.x + initialDelta.col * 0.72,
+    y: START.row + initialPort.y + initialDelta.row * 0.72,
+    angle: headingAngle(oppositeDirection(entry)),
+  });
+
+  for (let steps = 0; steps < cells.length; steps += 1) {
+    if (visited.has(index)) return { points, cellsVisited: visited.size, reachedEnd: false };
+    visited.add(index);
+
+    const cell = cells[index];
+    const edges = cell?.kind === "track" ? PIECES[cell.shape]?.edges : null;
+    if (!edges?.includes(entry)) return { points, cellsVisited: visited.size, reachedEnd: false };
+    const exit = edges.find((edge) => edge !== entry);
+    if (!exit) return { points, cellsVisited: visited.size, reachedEnd: false };
+
+    appendCellTrace(points, Math.floor(index / 8), index % 8, entry, exit);
+    const endpoint = ENDPOINTS.get(index);
+    if (endpoint?.name === "End" && exit === endpoint.external) {
+      const port = edgePort(exit);
+      const delta = DIRECTIONS[exit];
+      points.push({
+        x: endpoint.col + port.x + delta.col * 0.72,
+        y: endpoint.row + port.y + delta.row * 0.72,
+        angle: headingAngle(exit),
+      });
+      return { points, cellsVisited: visited.size, reachedEnd: true };
+    }
+
+    const row = Math.floor(index / 8);
+    const col = index % 8;
+    const delta = DIRECTIONS[exit];
+    const nextRow = row + delta.row;
+    const nextCol = col + delta.col;
+    if (nextRow < 0 || nextRow > 7 || nextCol < 0 || nextCol > 7) {
+      return { points, cellsVisited: visited.size, reachedEnd: false };
+    }
+
+    const nextIndex = cellIndex(nextRow, nextCol);
+    const nextCell = cells[nextIndex];
+    if (nextCell?.kind !== "track" || !PIECES[nextCell.shape]?.edges.includes(delta.opposite)) {
+      return { points, cellsVisited: visited.size, reachedEnd: false };
+    }
+    index = nextIndex;
+    entry = delta.opposite;
+  }
+  return { points, cellsVisited: visited.size, reachedEnd: false };
+}
+
+function appendCellTrace(points, row, col, entry, exit) {
+  const start = edgePort(entry);
+  const end = edgePort(exit);
+  const startAngle = portAngle(entry);
+  const endAngle = portAngle(exit);
+  const isCurve = Math.abs(startAngle - endAngle) % 180 !== 0;
+  const samples = 10;
+
+  for (let step = 0; step <= samples; step += 1) {
+    if (step === 0 && points.length) continue;
+    const t = step / samples;
+    let x;
+    let y;
+    let angle;
+
+    if (isCurve) {
+      const handle = 0.337;
+      const incoming = DIRECTIONS[oppositeDirection(entry)];
+      const outgoing = DIRECTIONS[exit];
+      const p0 = start;
+      const p1 = { x: p0.x + incoming.col * handle, y: p0.y + incoming.row * handle };
+      const p3 = end;
+      const p2 = { x: p3.x - outgoing.col * handle, y: p3.y - outgoing.row * handle };
+      const oneMinus = 1 - t;
+      x = oneMinus ** 3 * p0.x + 3 * oneMinus ** 2 * t * p1.x + 3 * oneMinus * t ** 2 * p2.x + t ** 3 * p3.x;
+      y = oneMinus ** 3 * p0.y + 3 * oneMinus ** 2 * t * p1.y + 3 * oneMinus * t ** 2 * p2.y + t ** 3 * p3.y;
+      const dx = 3 * oneMinus ** 2 * (p1.x - p0.x) + 6 * oneMinus * t * (p2.x - p1.x) + 3 * t ** 2 * (p3.x - p2.x);
+      const dy = 3 * oneMinus ** 2 * (p1.y - p0.y) + 6 * oneMinus * t * (p2.y - p1.y) + 3 * t ** 2 * (p3.y - p2.y);
+      angle = Math.atan2(dy, dx) * 180 / Math.PI;
+    } else {
+      x = start.x + (end.x - start.x) * t;
+      y = start.y + (end.y - start.y) * t;
+      angle = Math.atan2(end.y - start.y, end.x - start.x) * 180 / Math.PI;
+    }
+
+    points.push({ x: col + x, y: row + y, angle });
+  }
+}
+
+function edgePort(direction) {
+  return {
+    N: { x: 0.5, y: 0 },
+    E: { x: 1, y: 0.5 },
+    S: { x: 0.5, y: 1 },
+    W: { x: 0, y: 0.5 },
+  }[direction];
+}
+
+function portAngle(direction) {
+  return { N: -90, E: 0, S: 90, W: 180 }[direction];
+}
+
+function headingAngle(direction) {
+  return { N: -90, E: 0, S: 90, W: 180 }[direction];
+}
+
+function oppositeDirection(direction) {
+  return DIRECTIONS[direction]?.opposite;
+}
+
+async function animateTrain(runner, points, cellsVisited) {
+  if (!runner || !points.length) return;
+  runner.hidden = false;
+
+  let previousAngle = points[0].angle;
+  const adjusted = points.map((point, index) => {
+    let angle = point.angle;
+    if (index) {
+      while (angle - previousAngle > 180) angle -= 360;
+      while (angle - previousAngle < -180) angle += 360;
+    }
+    previousAngle = angle;
+    return { ...point, angle };
+  });
+  const distances = [0];
+  for (let i = 1; i < adjusted.length; i += 1) {
+    const dx = adjusted[i].x - adjusted[i - 1].x;
+    const dy = adjusted[i].y - adjusted[i - 1].y;
+    distances.push(distances.at(-1) + Math.hypot(dx, dy));
+  }
+  const totalDistance = distances.at(-1) || 1;
+  const keyframes = adjusted.map((point, index) => ({
+    left: `${point.x / 8 * 100}%`,
+    top: `${point.y / 8 * 100}%`,
+    transform: `translate(-50%, -50%) rotate(${point.angle}deg)`,
+    offset: distances[index] / totalDistance,
+  }));
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const duration = reducedMotion ? 1 : Math.max(650, totalDistance * 220);
+  const animation = runner.animate(keyframes, { duration, easing: "linear", fill: "forwards" });
+  await animation.finished;
 }
 
 function getClueState(board = cells) {
@@ -867,6 +1042,7 @@ function installPuzzle(route, start, finish, anchors = [], puzzle = generatePuzz
 }
 
 function generateNewPuzzle() {
+  if (checkInProgress) return;
   const replace = hasStarted || cells.some((cell, index) => cell && !ENDPOINTS.has(index));
   if (replace && !window.confirm("Start a new puzzle? Your progress on this puzzle will be cleared.")) return;
 
@@ -1018,6 +1194,7 @@ function restoreGame() {
 }
 
 function resetGame() {
+  if (checkInProgress) return;
   cells = createInitialBoard();
   activeTool = null;
   selectedCell = null;
@@ -1036,6 +1213,7 @@ function resetGame() {
 }
 
 function showSolution() {
+  if (checkInProgress) return;
   cells = createInitialBoard();
   for (const piece of SOLUTION) {
     cells[cellIndex(piece.row, piece.col)] = {

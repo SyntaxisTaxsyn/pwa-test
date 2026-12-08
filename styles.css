@@ -145,6 +145,7 @@ button { font: inherit; -webkit-tap-highlight-color: transparent; }
 .row-counts { grid-column: 3; }
 
 .track-grid {
+  position: relative;
   grid-column: 2;
   grid-row: 2;
   display: grid;
@@ -155,6 +156,22 @@ button { font: inherit; -webkit-tap-highlight-color: transparent; }
   border: 2px solid var(--line);
   touch-action: manipulation;
 }
+
+.train-runner {
+  position: absolute;
+  z-index: 5;
+  left: 0;
+  top: 0;
+  display: block;
+  width: 23%;
+  height: auto;
+  max-width: none;
+  pointer-events: none;
+  transform-origin: center;
+  will-change: left, top, transform;
+}
+
+.train-runner[hidden] { display: none; }
 
 .cell {
   position: relative;
