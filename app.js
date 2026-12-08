@@ -385,7 +385,7 @@ function applyTool(index, tool) {
 }
 
 function startOnInteraction() {
-  if (hasStarted || isSolved) return;
+  if (isSolved || checkInProgress || timerRunning) return;
   hasStarted = true;
   timerRunning = true;
   timerStartedAt = Date.now();
@@ -478,6 +478,9 @@ function giveHint() {
 async function checkPuzzle() {
   if (isSolved || checkInProgress) return;
   startOnInteraction();
+  elapsedBaseMs = getElapsedMs();
+  timerRunning = false;
+  timerStartedAt = null;
   checkInProgress = true;
   checkButton.disabled = true;
   timerButton.disabled = true;
