@@ -6,6 +6,9 @@ const TRAIN_IMAGE_HEIGHT_PERCENT = TRAIN_IMAGE_WIDTH_PERCENT * 112 / 198;
 // Pivot the sprite at the midpoint of its wheel contact line in icons/Train.png.
 const TRAIN_TRACK_ANCHOR_X = 74 / 198;
 const TRAIN_TRACK_ANCHOR_Y = 105 / 112;
+const TRAIN_CHIMNEY_X = 165 / 198;
+const TRAIN_CHIMNEY_Y = 4 / 112;
+const CHUFF_INTERVAL_MS = 420;
 
 const DIRECTIONS = {
   N: { row: -1, col: 0, opposite: "S" },
@@ -70,6 +73,7 @@ let SOLUTION_BY_CELL = new Map(PUZZLE.solution.map((piece) => [cellIndex(piece.r
 const TRACK_SVG = makeTrackSvg();
 
 const gridElement = document.querySelector("#track-grid");
+const smokeLayerElement = document.querySelector("#smoke-layer");
 const columnCluesElement = document.querySelector("#column-clues");
 const rowCluesElement = document.querySelector("#row-clues");
 const rowCountsElement = document.querySelector("#row-counts");
@@ -101,6 +105,7 @@ let hasStarted = false;
 let timerRunning = false;
 let isSolved = false;
 let checkInProgress = false;
+let smokeIntervalId = null;
 
 restoreGame();
 renderAll();
@@ -507,6 +512,7 @@ async function checkPuzzle() {
     console.warn("Could not animate the train along the track.", error);
     showMessage("That solution is wrong.", "error");
   } finally {
+    stopSmokeEmission();
     checkInProgress = false;
     checkButton.disabled = isSolved;
     gridElement.removeAttribute("aria-busy");
@@ -664,7 +670,102 @@ async function animateTrain(runner, points) {
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const duration = reducedMotion ? 1 : Math.max(650, totalDistance * 440);
   const animation = runner.animate(keyframes, { duration, easing: "linear", fill: "forwards" });
+  startSmokeEmission(runner);
   await animation.finished;
+}
+
+function startSmokeEmission(runner) {
+  stopSmokeEmission();
+  smokeLayerElement?.replaceChildren();
+  if (!runner || !smokeLayerElement || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+  emitSmokePuff(runner);
+  smokeIntervalId = window.setInterval(() => emitSmokePuff(runner), CHUFF_INTERVAL_MS);
+}
+
+function stopSmokeEmission() {
+  if (smokeIntervalId === null) return;
+  window.clearInterval(smokeIntervalId);
+  smokeIntervalId = null;
+}
+
+function emitSmokePuff(runner) {
+  if (!runner.isConnected || !smokeLayerElement) return;
+  const origin = getChimneyPosition(runner);
+  const size = 5 + Math.random() * 4;
+  const puff = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  puff.setAttribute("viewBox", "0 0 100 100");
+  puff.setAttribute("aria-hidden", "true");
+  puff.classList.add("smoke-puff");
+  puff.style.left = `${origin.x - size / 2}px`;
+  puff.style.top = `${origin.y - size / 2}px`;
+  puff.style.width = `${size}px`;
+  puff.style.height = `${size}px`;
+  puff.style.filter = `blur(${0.25 + Math.random() * 0.45}px)`;
+
+  const blob = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  blob.setAttribute("d", randomSmokeShape());
+  blob.setAttribute("fill", "#111");
+  puff.append(blob);
+  smokeLayerElement.append(puff);
+
+  const drift = (Math.random() - 0.5) * 28;
+  const rise = Math.max(32, origin.y + size / 2 + 18);
+  const expansion = 2.6 + Math.random() * 0.8;
+  const duration = Math.max(1300, rise / 145 * 1000);
+  const puffAnimation = puff.animate([
+    { offset: 0, opacity: 0.94, transform: "translate(0, 0) scale(0.35)" },
+    { offset: 0.68, opacity: 0.64, transform: `translate(${drift * 0.55}px, ${-rise * 0.68}px) scale(1.65)` },
+    { offset: 1, opacity: 0, transform: `translate(${drift}px, ${-rise}px) scale(${expansion})` },
+  ], { duration, easing: "linear", fill: "forwards" });
+  puffAnimation.finished.then(() => puff.remove(), () => puff.remove());
+}
+
+function getChimneyPosition(runner) {
+  const style = window.getComputedStyle(runner);
+  const left = Number.parseFloat(style.left) || runner.offsetLeft;
+  const top = Number.parseFloat(style.top) || runner.offsetTop;
+  const width = runner.offsetWidth;
+  const height = runner.offsetHeight;
+  const [originX = 0, originY = 0] = style.transformOrigin.split(/\s+/).map(Number.parseFloat);
+  let a = 1;
+  let b = 0;
+  let c = 0;
+  let d = 1;
+  const matrix2d = style.transform.match(/^matrix\(([^)]+)\)$/);
+  const matrix3d = style.transform.match(/^matrix3d\(([^)]+)\)$/);
+  if (matrix2d) {
+    [a, b, c, d] = matrix2d[1].split(",").slice(0, 4).map(Number);
+  } else if (matrix3d) {
+    const values = matrix3d[1].split(",").map(Number);
+    [a, b, c, d] = [values[0], values[1], values[4], values[5]];
+  }
+
+  const chimneyX = width * TRAIN_CHIMNEY_X;
+  const chimneyY = height * TRAIN_CHIMNEY_Y;
+  const localX = originX + a * (chimneyX - originX) + c * (chimneyY - originY);
+  const localY = originY + b * (chimneyX - originX) + d * (chimneyY - originY);
+  const gridRect = gridElement.getBoundingClientRect();
+  return {
+    x: gridRect.left + gridElement.clientLeft + left + localX,
+    y: gridRect.top + gridElement.clientTop + top + localY,
+  };
+}
+
+function randomSmokeShape() {
+  const count = 9 + Math.floor(Math.random() * 4);
+  const vertices = Array.from({ length: count }, (_, index) => {
+    const angle = (index / count) * Math.PI * 2;
+    const radius = 37 + Math.random() * 12;
+    return { x: 50 + Math.cos(angle) * radius, y: 50 + Math.sin(angle) * radius };
+  });
+  const midpoint = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+  let path = `M ${midpoint(vertices.at(-1), vertices[0]).x} ${midpoint(vertices.at(-1), vertices[0]).y}`;
+  vertices.forEach((vertex, index) => {
+    const next = midpoint(vertex, vertices[(index + 1) % count]);
+    path += ` Q ${vertex.x} ${vertex.y} ${next.x} ${next.y}`;
+  });
+  return `${path} Z`;
 }
 
 function getClueState(board = cells) {
