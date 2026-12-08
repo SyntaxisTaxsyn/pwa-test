@@ -9,6 +9,7 @@ const TRAIN_TRACK_ANCHOR_Y = 105 / 112;
 const TRAIN_CHIMNEY_X = 165 / 198;
 const TRAIN_CHIMNEY_Y = 4 / 112;
 const CHUFF_INTERVAL_MS = 420;
+const SMOKE_TILT_RADIANS = 12 * Math.PI / 180;
 
 const DIRECTIONS = {
   N: { row: -1, col: 0, opposite: "S" },
@@ -106,6 +107,7 @@ let timerRunning = false;
 let isSolved = false;
 let checkInProgress = false;
 let smokeIntervalId = null;
+let nextSmokeGradientId = 0;
 
 restoreGame();
 renderAll();
@@ -692,7 +694,7 @@ function stopSmokeEmission() {
 function emitSmokePuff(runner) {
   if (!runner.isConnected || !smokeLayerElement) return;
   const origin = getChimneyPosition(runner);
-  const size = 5 + Math.random() * 4;
+  const size = 15 + Math.random() * 7;
   const puff = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   puff.setAttribute("viewBox", "0 0 100 100");
   puff.setAttribute("aria-hidden", "true");
@@ -701,24 +703,44 @@ function emitSmokePuff(runner) {
   puff.style.top = `${origin.y - size / 2}px`;
   puff.style.width = `${size}px`;
   puff.style.height = `${size}px`;
-  puff.style.filter = `blur(${0.25 + Math.random() * 0.45}px)`;
-
-  const blob = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  blob.setAttribute("d", randomSmokeShape());
-  blob.setAttribute("fill", "#111");
-  puff.append(blob);
+  puff.style.filter = `blur(${0.7 + Math.random() * 0.6}px)`;
+  addSmokeCloud(puff);
   smokeLayerElement.append(puff);
 
-  const drift = (Math.random() - 0.5) * 28;
   const rise = Math.max(32, origin.y + size / 2 + 18);
-  const expansion = 2.6 + Math.random() * 0.8;
+  const drift = -Math.tan(SMOKE_TILT_RADIANS) * rise + (Math.random() - 0.5) * 18;
+  const expansion = 3.1 + Math.random() * 0.9;
   const duration = Math.max(1300, rise / 145 * 1000);
   const puffAnimation = puff.animate([
-    { offset: 0, opacity: 0.94, transform: "translate(0, 0) scale(0.35)" },
-    { offset: 0.68, opacity: 0.64, transform: `translate(${drift * 0.55}px, ${-rise * 0.68}px) scale(1.65)` },
+    { offset: 0, opacity: 0.9, transform: "translate(0, 0) scale(0.38)" },
+    { offset: 0.62, opacity: 0.56, transform: `translate(${drift * 0.62}px, ${-rise * 0.62}px) scale(2.05)` },
     { offset: 1, opacity: 0, transform: `translate(${drift}px, ${-rise}px) scale(${expansion})` },
   ], { duration, easing: "linear", fill: "forwards" });
   puffAnimation.finished.then(() => puff.remove(), () => puff.remove());
+}
+
+function addSmokeCloud(svg) {
+  const namespace = "http://www.w3.org/2000/svg";
+  const gradientId = `smoke-gradient-${nextSmokeGradientId++}`;
+  const defs = document.createElementNS(namespace, "defs");
+  const gradient = document.createElementNS(namespace, "radialGradient");
+  gradient.id = gradientId;
+  gradient.innerHTML = '<stop offset="0%" stop-color="#111" stop-opacity="0.88"/><stop offset="48%" stop-color="#111" stop-opacity="0.68"/><stop offset="78%" stop-color="#111" stop-opacity="0.24"/><stop offset="100%" stop-color="#111" stop-opacity="0"/>';
+  defs.append(gradient);
+  svg.append(defs);
+
+  const lobeCount = 4 + Math.floor(Math.random() * 3);
+  for (let index = 0; index < lobeCount; index += 1) {
+    const lobe = document.createElementNS(namespace, "ellipse");
+    const radiusX = 19 + Math.random() * 17;
+    const radiusY = 18 + Math.random() * 18;
+    lobe.setAttribute("cx", `${29 + Math.random() * 42}`);
+    lobe.setAttribute("cy", `${29 + Math.random() * 42}`);
+    lobe.setAttribute("rx", `${radiusX}`);
+    lobe.setAttribute("ry", `${radiusY}`);
+    lobe.setAttribute("fill", `url(#${gradientId})`);
+    svg.append(lobe);
+  }
 }
 
 function getChimneyPosition(runner) {
@@ -750,22 +772,6 @@ function getChimneyPosition(runner) {
     x: gridRect.left + gridElement.clientLeft + left + localX,
     y: gridRect.top + gridElement.clientTop + top + localY,
   };
-}
-
-function randomSmokeShape() {
-  const count = 9 + Math.floor(Math.random() * 4);
-  const vertices = Array.from({ length: count }, (_, index) => {
-    const angle = (index / count) * Math.PI * 2;
-    const radius = 37 + Math.random() * 12;
-    return { x: 50 + Math.cos(angle) * radius, y: 50 + Math.sin(angle) * radius };
-  });
-  const midpoint = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
-  let path = `M ${midpoint(vertices.at(-1), vertices[0]).x} ${midpoint(vertices.at(-1), vertices[0]).y}`;
-  vertices.forEach((vertex, index) => {
-    const next = midpoint(vertex, vertices[(index + 1) % count]);
-    path += ` Q ${vertex.x} ${vertex.y} ${next.x} ${next.y}`;
-  });
-  return `${path} Z`;
 }
 
 function getClueState(board = cells) {
