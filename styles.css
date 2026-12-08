@@ -166,10 +166,17 @@ button { font: inherit; -webkit-tap-highlight-color: transparent; }
   display: block;
   width: 16%;
   height: auto;
+  aspect-ratio: 198 / 112;
   max-width: none;
+  overflow: hidden;
   pointer-events: none;
+  background-color: transparent;
+  background-image: url("./icons/TrainWheelSprite.png");
+  background-repeat: no-repeat;
+  background-size: 2400% 100%;
+  background-position: 0% 0%;
   transform-origin: 37.37% 93.75%;
-  will-change: left, top, transform;
+  will-change: left, top, transform, background-position;
 }
 
 .train-runner[hidden] { display: none; }

@@ -3,7 +3,9 @@ const HINT_BASE_PENALTY_SECONDS = 10;
 const HINT_COOLDOWN_SECONDS = 10;
 const TRAIN_IMAGE_WIDTH_PERCENT = 16;
 const TRAIN_IMAGE_HEIGHT_PERCENT = TRAIN_IMAGE_WIDTH_PERCENT * 112 / 198;
-// Pivot the sprite at the midpoint of its wheel contact line in icons/TrainBlack.png.
+const TRAIN_SPRITE_FRAME_COUNT = 24;
+const TRAIN_WHEEL_CIRCUMFERENCE_CELLS = 2 * Math.PI * (TRAIN_IMAGE_WIDTH_PERCENT / 100) * (22 / 198) * 8;
+// Pivot the sprite at the midpoint of its wheel contact line in icons/TrainWheelSprite.png.
 const TRAIN_TRACK_ANCHOR_X = 74 / 198;
 const TRAIN_TRACK_ANCHOR_Y = 105 / 112;
 const TRAIN_CHIMNEY_X = 165 / 198;
@@ -292,7 +294,7 @@ function renderGrid() {
       ? `${PIECES[cell.shape]?.label || "Track"}${cell.fixed ? fixedDescription : ""}`
       : cell?.kind === "block" ? "marked no entry" : "empty";
     return `<button class="${classes.join(" ")}" type="button" role="gridcell" data-index="${index}" aria-label="Row ${row + 1}, column ${col + 1}, ${pieceDescription}" aria-selected="${selectedCell === index}" ${cell?.fixed ? "aria-disabled=\"true\"" : ""}>${content}</button>`;
-  }).join("") + '<img class="train-runner" id="train-runner" src="./icons/TrainBlack.png" alt="" aria-hidden="true" draggable="false" hidden>';
+  }).join("") + '<div class="train-runner" id="train-runner" aria-hidden="true" hidden></div>';
 }
 
 function renderPalette() {
@@ -643,7 +645,9 @@ function oppositeDirection(direction) {
 async function animateTrain(runner, points, { crash = false } = {}) {
   if (!runner || !points.length) return;
   runner.getAnimations().forEach((animation) => animation.cancel());
-  runner.src = "./icons/TrainBlack.png";
+  runner.style.backgroundImage = 'url("./icons/TrainWheelSprite.png")';
+  runner.style.backgroundSize = `${TRAIN_SPRITE_FRAME_COUNT * 100}% 100%`;
+  runner.style.backgroundPosition = "0% 0%";
   runner.style.opacity = "1";
   runner.hidden = false;
 
@@ -675,14 +679,32 @@ async function animateTrain(runner, points, { crash = false } = {}) {
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const duration = reducedMotion ? 1 : Math.max(650, totalDistance * 440);
   const animation = runner.animate(keyframes, { duration, easing: "linear", fill: "forwards" });
+  let spriteFrameRequest = 0;
+  if (!reducedMotion) {
+    const updateWheelFrame = () => {
+      const elapsed = Math.max(0, Number(animation.currentTime) || 0);
+      const travelled = Math.min(totalDistance, elapsed / duration * totalDistance);
+      const frame = Math.floor(travelled / TRAIN_WHEEL_CIRCUMFERENCE_CELLS * TRAIN_SPRITE_FRAME_COUNT)
+        % TRAIN_SPRITE_FRAME_COUNT;
+      runner.style.backgroundPosition = `${frame / (TRAIN_SPRITE_FRAME_COUNT - 1) * 100}% 0%`;
+      if (animation.playState === "running") spriteFrameRequest = requestAnimationFrame(updateWheelFrame);
+    };
+    spriteFrameRequest = requestAnimationFrame(updateWheelFrame);
+  }
   startSmokeEmission(runner);
-  await animation.finished;
+  try {
+    await animation.finished;
+  } finally {
+    if (spriteFrameRequest) cancelAnimationFrame(spriteFrameRequest);
+  }
   if (crash) await animateTrainCrash(runner, adjusted.at(-1).angle);
 }
 
 async function animateTrainCrash(runner, trackAngle) {
   stopSmokeEmission();
-  runner.src = "./icons/TrainRed.png";
+  runner.style.backgroundImage = 'url("./icons/TrainRed.png")';
+  runner.style.backgroundSize = "100% 100%";
+  runner.style.backgroundPosition = "0% 0%";
   const crashAngle = trackAngle + 15;
   const crashAnimation = runner.animate([
     { transform: `rotate(${trackAngle}deg)`, opacity: 1, offset: 0 },

@@ -11,6 +11,8 @@ const APP_FILES = [
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./icons/Train.png",
+  "./icons/TrainWheelSprite.png",
+  "./icons/TrainRed.png",
 ];
 
 self.addEventListener("install", (event) => {
