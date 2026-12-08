@@ -3,7 +3,7 @@ const HINT_BASE_PENALTY_SECONDS = 10;
 const HINT_COOLDOWN_SECONDS = 10;
 const TRAIN_IMAGE_WIDTH_PERCENT = 16;
 const TRAIN_IMAGE_HEIGHT_PERCENT = TRAIN_IMAGE_WIDTH_PERCENT * 112 / 198;
-// Pivot the sprite at the midpoint of its wheel contact line in icons/Train.png.
+// Pivot the sprite at the midpoint of its wheel contact line in icons/TrainBlack.png.
 const TRAIN_TRACK_ANCHOR_X = 74 / 198;
 const TRAIN_TRACK_ANCHOR_Y = 105 / 112;
 const TRAIN_CHIMNEY_X = 165 / 198;
@@ -292,7 +292,7 @@ function renderGrid() {
       ? `${PIECES[cell.shape]?.label || "Track"}${cell.fixed ? fixedDescription : ""}`
       : cell?.kind === "block" ? "marked no entry" : "empty";
     return `<button class="${classes.join(" ")}" type="button" role="gridcell" data-index="${index}" aria-label="Row ${row + 1}, column ${col + 1}, ${pieceDescription}" aria-selected="${selectedCell === index}" ${cell?.fixed ? "aria-disabled=\"true\"" : ""}>${content}</button>`;
-  }).join("") + '<img class="train-runner" id="train-runner" src="./icons/Train.png" alt="" aria-hidden="true" draggable="false" hidden>';
+  }).join("") + '<img class="train-runner" id="train-runner" src="./icons/TrainBlack.png" alt="" aria-hidden="true" draggable="false" hidden>';
 }
 
 function renderPalette() {
@@ -489,7 +489,7 @@ async function checkPuzzle() {
   try {
     const runner = gridElement.querySelector("#train-runner");
     const trace = traceTrainRoute();
-    await animateTrain(runner, trace.points);
+    await animateTrain(runner, trace.points, { crash: !trace.reachedEnd });
     solved = trace.reachedEnd && isValidSolution();
 
     if (solved) {
@@ -640,8 +640,11 @@ function oppositeDirection(direction) {
   return DIRECTIONS[direction]?.opposite;
 }
 
-async function animateTrain(runner, points) {
+async function animateTrain(runner, points, { crash = false } = {}) {
   if (!runner || !points.length) return;
+  runner.getAnimations().forEach((animation) => animation.cancel());
+  runner.src = "./icons/TrainBlack.png";
+  runner.style.opacity = "1";
   runner.hidden = false;
 
   let previousAngle = points[0].angle;
@@ -674,6 +677,21 @@ async function animateTrain(runner, points) {
   const animation = runner.animate(keyframes, { duration, easing: "linear", fill: "forwards" });
   startSmokeEmission(runner);
   await animation.finished;
+  if (crash) await animateTrainCrash(runner, adjusted.at(-1).angle);
+}
+
+async function animateTrainCrash(runner, trackAngle) {
+  stopSmokeEmission();
+  runner.src = "./icons/TrainRed.png";
+  const crashAngle = trackAngle + 15;
+  const crashAnimation = runner.animate([
+    { transform: `rotate(${trackAngle}deg)`, opacity: 1, offset: 0 },
+    { transform: `rotate(${crashAngle}deg)`, opacity: 1, offset: 0.16 },
+    { transform: `rotate(${crashAngle}deg)`, opacity: 1, offset: 0.72 },
+    { transform: `rotate(${crashAngle}deg)`, opacity: 0, offset: 1 },
+  ], { duration: 2700, easing: "ease-out", fill: "forwards" });
+  await crashAnimation.finished;
+  runner.hidden = true;
 }
 
 function startSmokeEmission(runner) {
