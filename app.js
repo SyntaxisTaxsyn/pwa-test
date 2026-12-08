@@ -142,9 +142,7 @@ document.querySelector("#reset-button").addEventListener("click", () => {
 });
 document.querySelector("#new-puzzle-button").addEventListener("click", generateNewPuzzle);
 document.querySelector("#play-again-button").addEventListener("click", () => {
-  if (checkInProgress) return;
-  winDialog.close();
-  resetGame();
+  generateNewPuzzle();
 });
 document.querySelectorAll("[data-close]").forEach((button) => {
   button.addEventListener("click", () => document.getElementById(button.dataset.close).close());
@@ -1202,7 +1200,7 @@ function installPuzzle(route, start, finish, anchors = [], puzzle = generatePuzz
 
 function generateNewPuzzle() {
   if (checkInProgress) return;
-  const replace = hasStarted || cells.some((cell, index) => cell && !ENDPOINTS.has(index));
+  const replace = !isSolved && (hasStarted || cells.some((cell, index) => cell && !ENDPOINTS.has(index)));
   if (replace && !window.confirm("Start a new puzzle? Your progress on this puzzle will be cleared.")) return;
 
   let candidate = null;
