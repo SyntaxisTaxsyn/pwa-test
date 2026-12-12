@@ -63,6 +63,8 @@
 
       <section class="palette" aria-label="Track pieces and marking tools" id="palette"></section>
 
+      <button class="share-button" id="share-button" type="button">Share puzzle</button>
+
       <p class="board-help" id="board-help">Green cells are the fixed endpoints; grey track pieces are fixed anchors. All track cells count toward clues.</p>
       <p class="build-info" id="build-info" aria-label="Deployed build"></p>
     </main>
@@ -83,6 +85,20 @@
         <div class="dialog-actions">
           <button class="secondary-button" id="reset-button" type="button">Reset puzzle</button>
           <button class="secondary-button" id="new-puzzle-button" type="button">New puzzle</button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog class="game-dialog share-dialog" id="share-dialog">
+      <div class="dialog-content">
+        <button class="dialog-close" type="button" data-close="share-dialog" aria-label="Close sharing">×</button>
+        <h2>Share this puzzle</h2>
+        <p>Send the link or let someone scan this code to play the same puzzle.</p>
+        <div class="qr-code" id="qr-code" role="img" aria-label="QR code for this puzzle"></div>
+        <p class="share-seed" id="share-seed"></p>
+        <div class="dialog-actions">
+          <button class="secondary-button" id="native-share-button" type="button">Share link</button>
+          <button class="secondary-button" id="copy-link-button" type="button">Copy link</button>
         </div>
       </div>
     </dialog>

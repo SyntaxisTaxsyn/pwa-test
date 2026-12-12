@@ -62,6 +62,7 @@ const INITIAL_SOLUTION = [
 let START = INITIAL_START;
 let FINISH = INITIAL_FINISH;
 let SOLUTION = INITIAL_SOLUTION;
+let activePuzzleSeed = getSeedFromUrl() || createRandomSeed();
 
 const TOOL_LAYOUT = ["nw", "h", "ne", "block", "sw", "v", "se", "erase"];
 let ENDPOINTS = new Map([
@@ -69,7 +70,11 @@ let ENDPOINTS = new Map([
   [cellIndex(FINISH.row, FINISH.col), FINISH],
 ]);
 let ANCHORS = [];
-let PUZZLE = generatePuzzleFromRoute(SOLUTION, START, FINISH, chooseRandomAnchors(SOLUTION, START, FINISH));
+let PUZZLE = generatePuzzleForSeed(activePuzzleSeed);
+START = PUZZLE.start;
+FINISH = PUZZLE.finish;
+SOLUTION = PUZZLE.solution;
+ENDPOINTS = new Map([[cellIndex(START.row, START.col), START], [cellIndex(FINISH.row, FINISH.col), FINISH]]);
 ANCHORS = PUZZLE.anchors;
 let ROW_CLUES = PUZZLE.rowClues;
 let COLUMN_CLUES = PUZZLE.columnClues;
@@ -93,6 +98,9 @@ const hintDetail = document.querySelector("#hint-detail");
 const checkButton = document.querySelector("#check-button");
 const rulesDialog = document.querySelector("#rules-dialog");
 const winDialog = document.querySelector("#win-dialog");
+const shareDialog = document.querySelector("#share-dialog");
+const qrCodeElement = document.querySelector("#qr-code");
+const shareSeedElement = document.querySelector("#share-seed");
 
 let cells = createInitialBoard(START, FINISH, ANCHORS);
 let activeTool = null;
@@ -112,7 +120,8 @@ let checkInProgress = false;
 let smokeIntervalId = null;
 let nextSmokeGradientId = 0;
 
-restoreGame();
+if (getSeedFromUrl()) resetGame();
+else restoreGame();
 renderAll();
 updateTimerAndHint();
 if (isSolved && !winDialog.open) winDialog.showModal();
@@ -144,6 +153,9 @@ document.querySelector("#new-puzzle-button").addEventListener("click", generateN
 document.querySelector("#play-again-button").addEventListener("click", () => {
   generateNewPuzzle();
 });
+document.querySelector("#share-button").addEventListener("click", openShareDialog);
+document.querySelector("#native-share-button").addEventListener("click", sharePuzzleLink);
+document.querySelector("#copy-link-button").addEventListener("click", copyPuzzleLink);
 document.querySelectorAll("[data-close]").forEach((button) => {
   button.addEventListener("click", () => document.getElementById(button.dataset.close).close());
 });
@@ -181,7 +193,7 @@ function createInitialBoard(start = START, finish = FINISH, anchors = ANCHORS) {
   return board;
 }
 
-function chooseRandomAnchors(route, start, finish, existingBoard = null) {
+function chooseRandomAnchors(route, start, finish, existingBoard = null, random = Math.random) {
   const endpoints = new Set([cellIndex(start.row, start.col), cellIndex(finish.row, finish.col)]);
   const eligible = route.filter((piece) => {
     const index = cellIndex(piece.row, piece.col);
@@ -191,10 +203,10 @@ function chooseRandomAnchors(route, start, finish, existingBoard = null) {
     return !existing || (existing.kind === "track" && existing.shape === piece.shape);
   });
   for (let index = eligible.length - 1; index > 0; index -= 1) {
-    const swapIndex = Math.floor(Math.random() * (index + 1));
+    const swapIndex = Math.floor(random() * (index + 1));
     [eligible[index], eligible[swapIndex]] = [eligible[swapIndex], eligible[index]];
   }
-  const count = Math.min(eligible.length, 1 + Math.floor(Math.random() * 3));
+  const count = Math.min(eligible.length, 1 + Math.floor(random() * 3));
   return eligible.slice(0, count).map(({ row, col, shape }) => ({ row, col, shape }));
 }
 
@@ -1072,15 +1084,15 @@ function countPuzzleSolutions(rowClues, columnClues, limit = 2, start = START, f
   return searchLimitReached ? limit : solutions;
 }
 
-function generateRandomPuzzleCandidate() {
+function generateRandomPuzzleCandidate(random = Math.random) {
   const boundary = [];
   for (let i = 1; i < 7; i += 1) boundary.push({ row: 0, col: i }, { row: 7, col: i }, { row: i, col: 0 }, { row: i, col: 7 });
 
   for (let attempt = 0; attempt < 24; attempt += 1) {
-    const startCell = boundary[Math.floor(Math.random() * boundary.length)];
-    let finishCell = boundary[Math.floor(Math.random() * boundary.length)];
+    const startCell = boundary[Math.floor(random() * boundary.length)];
+    let finishCell = boundary[Math.floor(random() * boundary.length)];
     while (cellIndex(finishCell.row, finishCell.col) === cellIndex(startCell.row, startCell.col)) {
-      finishCell = boundary[Math.floor(Math.random() * boundary.length)];
+      finishCell = boundary[Math.floor(random() * boundary.length)];
     }
     const externalFor = ({ row, col }) => row === 0 ? "N" : row === 7 ? "S" : col === 0 ? "W" : "E";
     const startExternal = externalFor(startCell);
@@ -1100,7 +1112,7 @@ function generateRandomPuzzleCandidate() {
           return row >= 0 && row < 8 && col >= 0 && col < 8
             && cellIndex(row, col) === finishIndex;
         });
-        if (options.length && Math.random() < 0.38) {
+        if (options.length && random() < 0.38) {
           path.push(finishIndex);
           break;
         }
@@ -1115,7 +1127,7 @@ function generateRandomPuzzleCandidate() {
         return !visited.has(next) && (next !== finishIndex || path.length >= 16);
       });
       if (!choices.length) break;
-      const direction = choices[Math.floor(Math.random() * choices.length)];
+      const direction = choices[Math.floor(random() * choices.length)];
       const delta = DIRECTIONS[direction];
       current = cellIndex(Math.floor(current / 8) + delta.row, (current % 8) + delta.col);
       path.push(current);
@@ -1142,7 +1154,7 @@ function generateRandomPuzzleCandidate() {
       return { row, col, shape };
     });
     try {
-      const anchors = chooseRandomAnchors(route, start, finish);
+      const anchors = chooseRandomAnchors(route, start, finish, null, random);
       return generatePuzzleFromRoute(route, start, finish, anchors, 12000);
     } catch (error) {
       // Most random routes have ambiguous clues; keep trying until one is unique.
@@ -1206,22 +1218,107 @@ function generateNewPuzzle() {
   const replace = !isSolved && (hasStarted || cells.some((cell, index) => cell && !ENDPOINTS.has(index)));
   if (replace && !window.confirm("Start a new puzzle? Your progress on this puzzle will be cleared.")) return;
 
-  let candidate = null;
-  for (let attempt = 0; attempt < 2 && !candidate; attempt += 1) candidate = generateRandomPuzzleCandidate();
-  if (candidate) {
-    installPuzzle(candidate.solution, candidate.start, candidate.finish, candidate.anchors, candidate);
-  } else {
-    const transformed = transformPuzzle({ solution: SOLUTION, start: START, finish: FINISH, anchors: ANCHORS }, 1 + Math.floor(Math.random() * 7));
-    const fallbackAnchors = transformed.anchors.length
-      ? transformed.anchors
-      : chooseRandomAnchors(transformed.route, transformed.start, transformed.finish);
-    const fallbackPuzzle = generatePuzzleFromRoute(transformed.route, transformed.start, transformed.finish, fallbackAnchors);
-    installPuzzle(transformed.route, transformed.start, transformed.finish, fallbackAnchors, fallbackPuzzle);
-  }
+  activePuzzleSeed = createRandomSeed();
+  installSeededPuzzle(activePuzzleSeed);
   resetGame();
   rulesDialog.close();
   showMessage("A new puzzle is ready. Start by connecting the green endpoints.", "");
   saveGame();
+}
+
+function getSeedFromUrl() {
+  const seed = new URLSearchParams(window.location.search).get("seed");
+  return seed && /^[a-zA-Z0-9_-]{1,40}$/.test(seed) ? seed : null;
+}
+
+function createSeededRandom(seed) {
+  let state = 2166136261;
+  for (const character of seed) {
+    state ^= character.charCodeAt(0);
+    state = Math.imul(state, 16777619);
+  }
+  return () => {
+    state += 0x6D2B79F5;
+    let value = state;
+    value = Math.imul(value ^ (value >>> 15), value | 1);
+    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function generatePuzzleForSeed(seed) {
+  const random = createSeededRandom(seed);
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const candidate = generateRandomPuzzleCandidate(random);
+    if (candidate) return candidate;
+  }
+  for (let attempt = 0; attempt < 32; attempt += 1) {
+    const transformed = transformPuzzle(
+      { solution: INITIAL_SOLUTION, start: INITIAL_START, finish: INITIAL_FINISH, anchors: [] },
+      1 + Math.floor(random() * 7),
+    );
+    const anchors = chooseRandomAnchors(transformed.route, transformed.start, transformed.finish, null, random);
+    try {
+      return generatePuzzleFromRoute(transformed.route, transformed.start, transformed.finish, anchors);
+    } catch (error) {
+      // Keep the seed deterministic while trying other anchor placements.
+    }
+  }
+  throw new Error("Could not generate a uniquely solvable puzzle for this seed.");
+}
+
+function installSeededPuzzle(seed) {
+  const puzzle = generatePuzzleForSeed(seed);
+  installPuzzle(puzzle.solution, puzzle.start, puzzle.finish, puzzle.anchors, puzzle);
+}
+
+function createRandomSeed() {
+  const words = new Uint32Array(2);
+  if (window.crypto?.getRandomValues) window.crypto.getRandomValues(words);
+  else { words[0] = Math.random() * 0xFFFFFFFF; words[1] = Math.random() * 0xFFFFFFFF; }
+  return [...words].map((word) => word.toString(36)).join("");
+}
+
+function puzzleShareUrl() {
+  const url = new URL(window.location.href);
+  url.search = "";
+  url.hash = "";
+  url.searchParams.set("seed", activePuzzleSeed || (activePuzzleSeed = createRandomSeed()));
+  return url.href;
+}
+
+function openShareDialog() {
+  if (!activePuzzleSeed) {
+    activePuzzleSeed = createRandomSeed();
+    installSeededPuzzle(activePuzzleSeed);
+    resetGame();
+    showMessage("A shareable seeded puzzle is ready.", "");
+  }
+  const link = puzzleShareUrl();
+  shareSeedElement.textContent = `Puzzle seed: ${activePuzzleSeed}`;
+  const imageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=12&data=${encodeURIComponent(link)}`;
+  qrCodeElement.innerHTML = `<img src="${imageUrl}" alt="QR code linking to this puzzle" width="240" height="240">`;
+  shareDialog.showModal();
+}
+
+async function sharePuzzleLink() {
+  const url = puzzleShareUrl();
+  if (!navigator.share) return copyPuzzleLink();
+  try {
+    await navigator.share({ title: "Track Puzzle", text: "Play this track puzzle", url });
+  } catch (error) {
+    if (error.name !== "AbortError") showMessage("Could not open the share sheet. You can copy the link instead.", "error");
+  }
+}
+
+async function copyPuzzleLink() {
+  const url = puzzleShareUrl();
+  try {
+    await navigator.clipboard.writeText(url);
+    showMessage("Puzzle link copied.", "success");
+  } catch {
+    window.prompt("Copy this puzzle link:", url);
+  }
 }
 
 function directionBetween(from, to) {
@@ -1287,6 +1384,7 @@ function formatTime(milliseconds) {
 
 function saveGame() {
   const saved = {
+    seed: activePuzzleSeed,
     puzzle: { start: START, finish: FINISH, solution: SOLUTION, anchors: ANCHORS },
     cells,
     activeTool,
@@ -1314,6 +1412,7 @@ function restoreGame() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
     if (!saved || !Array.isArray(saved.cells) || saved.cells.length !== 64) return;
+    activePuzzleSeed = typeof saved.seed === "string" ? saved.seed : null;
     if (saved.puzzle?.start && saved.puzzle?.finish && Array.isArray(saved.puzzle.solution)) {
       const savedAnchors = Array.isArray(saved.puzzle.anchors)
         ? saved.puzzle.anchors

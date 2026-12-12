@@ -293,6 +293,18 @@ button { font: inherit; -webkit-tap-highlight-color: transparent; }
 .palette-button .marker-icon { width: 68%; height: 68%; }
 .erase-icon { width: 74%; height: 74%; fill: none; stroke: #122638; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
 
+.share-button {
+  min-height: 2.7rem;
+  padding: .55rem 1.4rem;
+  border: 1px solid #aaaab0;
+  border-radius: .45rem;
+  color: #111;
+  background: var(--panel);
+  font-weight: 650;
+  cursor: pointer;
+}
+.share-button:focus-visible { outline: 3px solid #65c8a6; outline-offset: 2px; }
+
 .board-help {
   width: min(100%, 760px);
   margin: 0 0 .25rem;
@@ -325,6 +337,11 @@ button { font: inherit; -webkit-tap-highlight-color: transparent; }
 .dialog-close { position: absolute; top: .65rem; right: .7rem; width: 2.5rem; height: 2.5rem; border: 0; border-radius: 50%; background: #e6e9ec; font-size: 1.5rem; cursor: pointer; }
 .secondary-button { min-height: 2.8rem; padding: .55rem 1rem; border: 0; border-radius: .45rem; color: #fff; background: #17324d; font-weight: 650; cursor: pointer; }
 .win-dialog { text-align: center; }
+.share-dialog { text-align: center; }
+.share-dialog .dialog-content { padding-top: 1.8rem; }
+.qr-code { width: 256px; height: 256px; max-width: 100%; margin: 1rem auto; display: grid; place-items: center; background: #fff; }
+.qr-code img { display: block; width: 100%; height: auto; }
+.share-seed { color: #52616b; font-size: .84rem; overflow-wrap: anywhere; }
 
 @media (max-width: 390px) {
   body { padding-left: .5rem; padding-right: .5rem; }
